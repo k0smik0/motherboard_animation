@@ -1,0 +1,1925 @@
+<!DOCTYPE html>
+<!--
+  Full System Data Flow (3D) v3.2.1
+  Copyright (c) 2026 Massimiliano Leone
+  Contact: massimiliano.leone@iubris.net
+  Version: 3.2.1
+  License for original material: CC BY-NC-ND 4.0 International
+  https://creativecommons.org/licenses/by-nc-nd/4.0/
+  Third-party dependencies retain their own licenses.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Full System Data Flow 3D</title>
+<meta name="author" content="Massimiliano Leone">
+<meta name="version" content="3.2.1"
+<link rel="license" href="https://creativecommons.org/licenses/by-nc-nd/4.0/">
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+  }
+  body {
+    background-color: #0b0e14;
+    color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+  }
+  #canvas-container {
+    position: absolute;
+    inset: 0;
+    cursor: grab;
+  }
+  #canvas-container:active {
+    cursor: grabbing;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Left Control Panel */
+  .sidebar {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    bottom: 12px;
+    width: 315px;
+    background: rgba(15, 20, 29, 0.92);
+    border: 1px solid #263042;
+    border-radius: 10px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+    z-index: 10;
+  }
+  .header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .header-row h1 {
+    font-size: 16px;
+    font-weight: 700;
+    color: #f8fafc;
+    letter-spacing: -0.2px;
+  }
+  .version-badge {
+    background: #0284c7;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 12px;
+  }
+  .subtitle {
+    font-size: 11.5px;
+    color: #94a3b8;
+    line-height: 1.35;
+    margin-top: -4px;
+  }
+  .section-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    color: #94a3b8;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+  .btn-grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.25fr;
+    gap: 6px;
+  }
+  .btn-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  button {
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  button:hover {
+    background: #283548;
+    border-color: #475569;
+  }
+  button.active-solo {
+    background: #0284c7;
+    border-color: #38bdf8;
+    color: #ffffff;
+  }
+  button.active-toggle {
+    background: #334155;
+    border-color: #64748b;
+    color: #f8fafc;
+  }
+
+  /* Pathway Scroll List */
+  .pathway-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-right: 4px;
+  }
+  .pathway-list::-webkit-scrollbar {
+    width: 5px;
+  }
+  .pathway-list::-webkit-scrollbar-thumb {
+    background: #334155;
+    border-radius: 3px;
+  }
+  .pathway-card {
+    background: #151c28;
+    border: 1px solid #242f42;
+    border-radius: 7px;
+    padding: 7px 9px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .pathway-card:hover {
+    border-color: #3b4c6b;
+  }
+  .pathway-card.soloed {
+    border-color: #38bdf8;
+    background: #18263a;
+  }
+  .pathway-card.dimmed {
+    opacity: 0.48;
+  }
+  .pathway-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+  }
+  .pathway-name {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #f1f5f9;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .pathway-meta {
+    font-size: 10px;
+    color: #8b9bb4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pathway-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .solo-btn {
+    padding: 2px 6px;
+    font-size: 10px;
+    font-weight: 700;
+    border-radius: 4px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    color: #94a3b8;
+  }
+  .solo-btn.active {
+    background: #0284c7;
+    border-color: #38bdf8;
+    color: #fff;
+  }
+  .key-badge {
+    background: #0f172a;
+    border: 1px solid #334155;
+    color: #cbd5e1;
+    font-family: monospace;
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    min-width: 18px;
+    text-align: center;
+  }
+  .pathway-checkbox {
+    width: 15px;
+    height: 15px;
+    accent-color: #0284c7;
+    cursor: pointer;
+  }
+
+  /* Bottom Controls in Sidebar */
+  .sim-controls {
+    border-top: 1px solid #263042;
+    padding-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #cbd5e1;
+  }
+  .slider-val {
+    color: #38bdf8;
+    font-weight: 700;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: #0284c7;
+    height: 4px;
+    cursor: pointer;
+  }
+
+  /* Top Right Keyboard Shortcuts */
+  .shortcuts-panel {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: rgba(15, 20, 29, 0.88);
+    border: 1px solid #263042;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 11px;
+    color: #cbd5e1;
+    backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 10;
+  }
+  .shortcuts-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    color: #94a3b8;
+    text-transform: uppercase;
+  }
+  .shortcut-line {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  kbd {
+    background: #1e293b;
+    border: 1px solid #475569;
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-family: monospace;
+    font-size: 10px;
+    color: #f8fafc;
+  }
+
+  /* Bottom PCB Info Box */
+  .pcb-info-box {
+    position: absolute;
+    bottom: 12px;
+    left: 340px;
+    background: rgba(15, 20, 29, 0.88);
+    border: 1px solid #263042;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 11px;
+    backdrop-filter: blur(8px);
+    z-index: 10;
+    min-width: 230px;
+  }
+  .pcb-info-box h3 {
+    color: #38bdf8;
+    font-size: 12px;
+    margin-bottom: 5px;
+  }
+  .pcb-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 2px;
+    color: #94a3b8;
+  }
+  .pcb-row span:last-child {
+    color: #f1f5f9;
+    font-weight: 600;
+  }
+  .pcb-sub {
+    color: #64748b;
+    font-size: 10px;
+    margin-top: 4px;
+  }
+
+  /* Bottom Right Navigation Hint */
+  .nav-hint {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    background: rgba(15, 20, 29, 0.85);
+    border: 1px solid #263042;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 11px;
+    color: #94a3b8;
+    z-index: 10;
+  }
+
+  /* Toast Banner */
+  .toast {
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(2, 132, 199, 0.92);
+    color: #fff;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    z-index: 20;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  }
+  .toast.visible {
+    opacity: 1;
+  }
+  #hardwareInspector {
+    position: fixed; inset: 0; margin: auto; width: min(440px, calc(100% - 32px));
+    max-height: calc(100% - 32px); overflow: auto; padding: 18px;
+    color: #e2e8f0; background: #111827; border: 1px solid #475569; border-radius: 12px;
+    box-shadow: 0 16px 48px #0009;
+  }
+  #hardwareInspector::backdrop { background: #02061780; }
+  #hardwareInspector h2 { font-size: 17px; color: #f8fafc; }
+  #hardwareInspector dl { margin: 14px 0; }
+  #hardwareInspector dl > div { padding: 8px 0; border-top: 1px solid #334155; }
+  #hardwareInspector dt { color: #93c5fd; font-size: 12px; font-weight: 700; }
+  #hardwareInspector dd, #hardwareInspector p { margin-top: 4px; font-size: 13px; line-height: 1.45; }
+  #hardwareInspector p { color: #cbd5e1; }
+  #hardwareInspector button { margin-top: 14px; }
+  #hardwareInspector button:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 3px; }
+  #ramChannelMode { color: #f8fafc; background: #1e293b; border: 1px solid #475569; border-radius: 5px; padding: 4px; }
+  #ramChannelSummary, #ramChannelLegend { color: #cbd5e1; font-size: 10px; line-height: 1.4; }
+  #ramChannelLegend { display: flex; gap: 3px 8px; flex-wrap: wrap; }
+  #ramChannelLegend span { border-left: 3px solid var(--lane-color); padding-left: 4px; }
+  #workloadPreset { width:100%; color:#f8fafc; background:#1e293b; border:1px solid #475569; border-radius:5px; padding:4px; }
+  #workloadPreset:focus-visible { outline:2px solid #7dd3fc; }
+  #workloadStatus { color:#cbd5e1; font-size:11px; line-height:1.35; }
+  .workload-control { display:grid; gap:4px; }
+  #workloadModel { font-size:11px; color:#cbd5e1; line-height:1.45; }
+  #workloadModel summary { cursor:pointer; color:#7dd3fc; }
+  #workloadModel summary:focus-visible { outline:2px solid #7dd3fc; }
+  #workloadModel p { margin:5px 0; }
+  #workloadResources { list-style:none; margin:5px 0; }
+  #workloadResources li { padding:3px 0; border-top:1px solid #334155; }
+  #workloadResources .limit { color:#fda4af; font-weight:700; }
+  .pathway-meta.workload-load { white-space:normal; }
+  .pathway-card.workload-limit { border-color:#fb7185; background:#321c2b; }
+  .workload-meter { display:block; height:4px; width:100%; accent-color:#38bdf8; }
+  .workload-limit .workload-meter { accent-color:#fb7185; }
+  .pathway-list { min-height:84px; }
+  .sidebar { overflow-y:auto; }
+#lensTools {font-size:11px;line-height:1.45;border-top:1px solid #334155;padding:6px 0}
+#lensTools p {margin:5px 0} #lensTools label {display:block;margin:4px 0}
+#lensTools button:focus-visible {outline:2px solid #7dd3fc} #lensTools button:disabled {opacity:.5}
+#lensBadge {position:absolute;z-index:9;pointer-events:none;transform:translate(-50%,-100%);background:#0b1220;border:1px solid currentColor;border-radius:6px;padding:5px 8px;max-width:210px;text-align:center;font-size:11px;font-weight:bold}
+  .author-watermark {
+    display: flex; flex-wrap: wrap; gap: 2px 9px;
+    margin-top: 5px; padding-top: 5px; border-top: 1px solid #334155;
+    color: #cbd5e1; font-size: 11px; line-height: 1.4;
+  }
+  .author-watermark a { color: #bae6fd; text-decoration: underline; user-select: text; }
+  .author-watermark a:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
+</style>
+<!-- Three.js r128 + OrbitControls from CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+<div id="canvas-container"></div><div id="lensBadge" hidden aria-hidden="true"></div>
+
+<div id="toast" class="toast">Solo Isolate Mode: OFF</div>
+
+<!-- Left Sidebar -->
+<aside class="sidebar">
+  <div class="header-row">
+    <h1>Full System Data Flow (3D)</h1>
+    <span class="version-badge">v3.2.1</span>
+  </div>
+  <p class="subtitle">
+    Expanded ATX motherboard layout with true 3D Three.js OrbitControls, Solo Isolate mode, +/- zoom, and . / , peripheral toggles.
+  </p>
+
+  <div class="workload-control">
+    <label class="section-title" for="workloadPreset">Workload preset</label>
+    <select id="workloadPreset" aria-describedby="workloadStatus">
+      <option value="manual" selected>Manual (original view)</option>
+      <option value="gaming">Gaming</option>
+      <option value="ai">AI Inference</option>
+      <option value="copy">File Copy</option>
+    </select>
+    <div id="workloadStatus" role="status">Choose a preset to see illustrative bus utilization.</div>
+    <details id="workloadModel">
+      <summary>How this preset estimates usage</summary>
+      <p id="workloadExplanation"></p>
+      <p>Demand ÷ assumed capacity gives pressure. Full-duplex links use the busier direction; DDR5 adds reads and writes across populated channels. The tightest capacity caps the whole scenario proportionally. Meters and dots show delivered utilization, not demand. Idle wiring stays visible; explicit view filters can still hide it.</p>
+      <ul id="workloadResources" aria-label="Modeled resource pressure"></ul>
+      <p>Illustrative steady-state model, not telemetry. No cache-miss, queue-depth, VRAM-fit, thermal, or burst simulation. CPU/cache dots use qualitative activity weights, not measured bandwidth. DDR5 assumes balanced traffic and a fixed rate even with two DIMMs per channel.</p>
+    </details>
+    <section id="lensTools" hidden aria-label="Workload visualization">
+      <label><input id="lensOn" type="checkbox" checked> Bottleneck Lens</label>
+      <div id="compareTools" hidden><label><input id="compareOn" type="checkbox"> Compare with current (AI)</label>
+        <div id="compareResult" hidden><p id="compareText" aria-live="polite"></p><button id="preview" type="button" aria-pressed="false">Show alternative on board</button></div>
+      </div>
+      <button id="traceStart" type="button" aria-controls="tracePanel" aria-expanded="false">Trace workload</button>
+      <div id="tracePanel" hidden><p id="traceText" aria-live="polite"></p>
+        <button id="tracePrev" type="button">Previous</button> <button id="traceNext" type="button">Next</button>
+      </div>
+      <p>Rose: limiting or blocked. Amber: least headroom. Blue: affected route or current trace step. Idle buses remain visible.</p>
+    </section>
+  </div>
+  <div class="section-title">Active Concurrent Pathways</div>
+  <div class="btn-grid-3">
+    <button id="btnEnableAll">Enable All</button>
+    <button id="btnDisableAll">Disable All</button>
+    <button id="btnCpuInternals">CPU Internals</button>
+  </div>
+  <div class="btn-grid-2">
+    <button id="btnSoloMode">Solo Isolate: OFF</button>
+    <button id="btnTogglePch">Hide PCH &amp; I/O</button>
+  </div>
+
+  <div class="pathway-list" id="pathwayList"></div>
+
+  <div class="sim-controls">
+    <div class="section-title">Simulation &amp; Hardware Controls</div>
+    <div class="slider-row">
+      <label class="slider-header" for="ramChannelMode">Memory controller channels</label>
+      <select id="ramChannelMode">
+        <option value="2" selected>Dual channel (A–B)</option>
+        <option value="4">Quad channel (A–D)</option>
+      </select>
+      <div id="ramChannelSummary" aria-live="polite"></div>
+      <div id="ramChannelLegend" aria-label="Memory channel population"></div>
+    </div>
+    <div class="slider-row">
+      <div class="slider-header">
+        <label for="ramBanksSlider">Installed DDR5 DIMMs</label>
+        <span class="slider-val" id="ramBanksLabel">2 / 4 slots</span>
+      </div>
+      <input type="range" id="ramBanksSlider" min="0" max="4" step="1" value="2" aria-describedby="ramChannelSummary">
+    </div>
+    <div class="slider-row">
+      <div class="slider-header">
+        <span>Global Time Scale</span>
+        <span class="slider-val" id="timeScaleLabel">1.0x</span>
+      </div>
+      <input type="range" id="timeScaleSlider" min="0.1" max="3.0" step="0.1" value="1.0">
+    </div>
+    <div class="btn-grid-2">
+      <button id="btnPause">Pause (Space)</button>
+      <button id="btnReset">Reset 3D View (R)</button>
+    </div>
+  </div>
+  <footer class="author-watermark" aria-label="Author and license">
+    <span>&copy; v3.2.1 - 2026 - Massimiliano Leone</span>
+    <a href="mailto:massimiliano.leone@iubris.net">massimiliano.leone _at_ iubris.net</a>
+    <a rel="license noopener noreferrer" target="_blank" href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a>
+  </footer>
+</aside>
+
+<!-- Top Right Keyboard Shortcuts -->
+<div class="shortcuts-panel">
+  <div class="shortcuts-title">Keyboard Shortcuts</div>
+  <div class="shortcut-line">
+    <kbd>0</kbd>–<kbd>9</kbd>, <kbd>.</kbd>, <kbd>,</kbd> Toggle Pathways 0–11
+  </div>
+  <div class="shortcut-line">
+    <kbd>Alt</kbd>+<kbd>Key</kbd> / <kbd>I</kbd> Solo Isolate Mode (<kbd>Esc</kbd> Exit)
+  </div>
+  <div class="shortcut-line">
+    <kbd>+</kbd> / <kbd>-</kbd> Zoom In / Out
+  </div>
+  <div class="shortcut-line">
+    <kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>5</kbd> Overview / Top / CPU / DDR5 / I/O • <kbd>R</kbd> Reset
+  </div>
+  <div class="shortcut-line">
+    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Arrows Pan • <kbd>Q</kbd>/<kbd>E</kbd> Orbit • <kbd>Space</kbd> Pause
+  </div>
+</div>
+
+<!-- Bottom Left-Center PCB Info -->
+<div class="pcb-info-box">
+  <h3>ATX Motherboard PCB</h3>
+  <div class="pcb-row"><span>Latency:</span><span>Sub-nanosecond trace</span></div>
+  <div class="pcb-row"><span>Bandwidth:</span><span>Multi-layer PCIe 5.0 / DDR5</span></div>
+  <div class="pcb-sub">8-Layer Low-Loss Copper Trace Substrate</div>
+</div>
+
+<!-- Bottom Right Nav Hint -->
+<div class="nav-hint">
+  Click a block: Inspect • Left-Drag: Orbit 3D • Right-Drag: Pan • +/- or Scroll: Zoom • Keys 0–9 / . / , : Toggle Buses
+</div>
+
+<dialog id="hardwareInspector" aria-labelledby="inspectTitle" aria-describedby="inspectNote">
+  <h2 id="inspectTitle">Hardware specifications</h2>
+  <dl>
+    <div><dt>Bus width / interface</dt><dd id="inspectWidth"></dd></div>
+    <div><dt>Clock / transfer rate</dt><dd id="inspectClock"></dd></div>
+    <div><dt>Latency</dt><dd id="inspectLatency"></dd></div>
+  </dl>
+  <p id="inspectNote">Values describe this simulation, not a measured hardware configuration. Link transfer rates are not device clocks.</p>
+  <form method="dialog"><button autofocus>Close</button></form>
+</dialog>
+<script>
+(() => {
+  const container = document.getElementById('canvas-container');
+  const toastEl = document.getElementById('toast');
+  let toastTimeout = null;
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('visible');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => toastEl.classList.remove('visible'), 1800);
+  }
+
+  // --- Simulation State ---
+  let isPaused = false;
+  let timeScale = 1.0;
+  let ramBanks = 2; // Installed DIMMs, not physical sockets.
+  let soloMode = false;
+  let soloIndex = null;
+  let hidePchIo = false;
+
+  // --- Three.js Scene, Camera, Renderer, OrbitControls (Restored v2.14 3D Architecture) ---
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b0e14);
+  scene.fog = new THREE.FogExp2(0x0b0e14, 0.0085);
+
+  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 1000);
+  camera.position.set(0, 25, 22);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  container.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 0, 0);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.07;
+  controls.screenSpacePanning = true; // Natural v2.14 screen-space right-drag pan
+  controls.minDistance = 7;
+  controls.maxDistance = 65;
+  controls.maxPolarAngle = Math.PI * 0.48;
+  controls.mouseButtons = {
+    LEFT: THREE.MOUSE.ROTATE,
+    MIDDLE: THREE.MOUSE.DOLLY,
+    RIGHT: THREE.MOUSE.PAN
+  };
+  controls.update();
+
+  // --- Lighting for Rich 3D Depth ---
+  const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.58);
+  scene.add(ambientLight);
+
+  const dirLight = new THREE.DirectionalLight(0xffffff, 1.12);
+  dirLight.position.set(14, 28, 18);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.width = 2048;
+  dirLight.shadow.mapSize.height = 2048;
+  dirLight.shadow.camera.near = 2;
+  dirLight.shadow.camera.far = 75;
+  const d = 24;
+  dirLight.shadow.camera.left = -d;
+  dirLight.shadow.camera.right = d;
+  dirLight.shadow.camera.top = d;
+  dirLight.shadow.camera.bottom = -d;
+  scene.add(dirLight);
+
+  const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.25);
+  rimLight.position.set(-18, 12, -16);
+  scene.add(rimLight);
+
+  // Subtle Reference Grid
+  const gridHelper = new THREE.GridHelper(90, 45, 0x1e293b, 0x131b29);
+  gridHelper.position.y = -0.35;
+  scene.add(gridHelper);
+
+  // --- Helper: Crisp Canvas Texture for Top Faces ---
+  function createLabelTexture(title, subtitle, bgHex, borderHex, titleSize = 42, subSize = 24, align = 'center') {
+    const c = document.createElement('canvas');
+    c.width = 1024;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+
+    if (bgHex) {
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, c.width, c.height);
+    }
+    if (borderHex) {
+      ctx.strokeStyle = borderHex;
+      ctx.lineWidth = 14;
+      ctx.strokeRect(7, 7, c.width - 14, c.height - 14);
+    }
+
+    ctx.textAlign = align;
+    ctx.textBaseline = 'middle';
+    const xPos = align === 'center' ? c.width / 2 : 52;
+
+    if (title && subtitle) {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `700 ${titleSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      ctx.fillText(title, xPos, c.height * 0.40);
+
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
+      ctx.font = `500 ${subSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      ctx.fillText(subtitle, xPos, c.height * 0.65);
+    } else if (title) {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `700 ${titleSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      ctx.fillText(title, xPos, c.height * 0.50);
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return tex;
+  }
+
+  // Specs are scoped to the modeled interface; no platform-specific clocks are assumed.
+  const hardwareSpecs = {
+    'ATX Motherboard PCB': ['No single width; carries several interfaces', 'No single clock', 'Sub-nanosecond trace propagation in this model; route-dependent'],
+    'CPU Silicon Package (SoC)': ['Multiple internal and external interfaces', 'CPU frequency not specified', 'Depends on the internal path'],
+    'ALU & REGISTERS': ['64-bit integer datapath; not an external bus', 'CPU core frequency not specified', '~0.25–0.5 ns (1–2 cycles) on the modeled register/AGU path'],
+    'CORE EXECUTION': ['64-bit integer operands; internal fabric width not specified', 'CPU core frequency not specified', '~0.25–0.5 ns (1–2 cycles) on the modeled register/AGU path'],
+    'LOAD/STORE UNIT': ['Load/store datapath width not specified', 'CPU core frequency not specified', '~1 ns on the modeled LSU-to-L1 path'],
+    'L1 CACHE': ['Internal cache port width not specified', 'Cache clock not specified', '~1 ns modeled access'],
+    'L2 CACHE': ['Internal cache port width not specified', 'Cache clock not specified', '~4 ns modeled access'],
+    'L3 CACHE (LLC)': ['Shared cache fabric width not specified', 'Cache/fabric clock not specified', '~14 ns modeled access'],
+    'DDR5 DIMM Slot Base': ['64 data bits per populated non-ECC DIMM (2 × 32-bit subchannels)', 'DDR5 speed grade not specified', '~80 ns modeled CPU-to-RAM path; not DRAM CAS latency'],
+    'DDR5 DIMM': ['64 data bits (2 × 32-bit subchannels, excluding ECC)', 'DDR5 speed grade not specified', '~80 ns modeled CPU-to-RAM path; not DRAM CAS latency'],
+    'NVMe M.2 SSD (M.2_1)': ['PCIe 5.0 ×4', '32 GT/s per PCIe lane; SSD controller clock not specified', '~15 µs modeled NVMe-to-RAM DMA path'],
+    'GPU + VRAM (PCIe x16)': ['PCIe 5.0 ×16; GDDR6X bus width not specified', '32 GT/s per PCIe lane; GPU and VRAM clocks not specified', 'GPU/VRAM latency not specified'],
+    'PCH (CHIPSET)': ['DMI 4.0 ×8', '16 GT/s per DMI lane; chipset clock not specified', '~2–4 ns modeled DMI path; not end-to-end I/O latency'],
+    'USB 3.2 DEVICE': ['USB 3.2 Gen 2×2; two lanes', '10 Gb/s per lane; 20 Gb/s aggregate signaling', 'Peripheral latency not specified'],
+    'PCH I/O PORTS': ['Interface-dependent: USB, SATA, LAN and audio', 'Interface-dependent; no common clock', 'Interface and device dependent'],
+    'SATA III DRIVE': ['One SATA serial link', '6 Gb/s link signaling; drive clock not specified', 'Device/media latency not specified']
+  };
+  const inspector = document.getElementById('hardwareInspector');
+  const hardwareBlocks = new Set();
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let press = null;
+  function showHardware(mesh) {
+    const info = mesh.userData.inspect;
+    const [width, clock, latency] = info.read ? info.read() : hardwareSpecs[info.key];
+    document.getElementById('inspectTitle').textContent = info.label || info.key;
+    document.getElementById('inspectWidth').textContent = width;
+    document.getElementById('inspectClock').textContent = clock;
+    document.getElementById('inspectLatency').textContent = latency;
+    for (const key of Object.keys(keysPressed)) delete keysPressed[key];
+    inspector.showModal();
+  }
+  const canvas = renderer.domElement;
+  canvas.addEventListener('pointerdown', e => {
+    press = e.isPrimary && e.button === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5) press = null;
+  });
+  canvas.addEventListener('pointercancel', () => { press = null; });
+  canvas.addEventListener('pointerup', e => {
+    const start = press;
+    press = null;
+    if (!start || e.pointerId !== start.id || e.button !== 0 || inspector.open ||
+        Math.hypot(e.clientX - start.x, e.clientY - start.y) > 5) return;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    pointer.set((e.clientX - rect.left) / rect.width * 2 - 1, 1 - (e.clientY - rect.top) / rect.height * 2);
+    scene.updateMatrixWorld(true);
+    camera.updateMatrixWorld(true);
+    raycaster.setFromCamera(pointer, camera);
+    const visible = [...hardwareBlocks].filter(mesh => {
+      for (let obj = mesh; obj; obj = obj.parent) if (!obj.visible) return false;
+      return true;
+    });
+    const [hit] = raycaster.intersectObjects(visible, false);
+    if (hit) showHardware(hit.object);
+  });
+  // --- Helper: Build 3D Extruded Hardware Block with Edge Highlight ---
+  function create3DBlock({ w, h, d, x, y, z, color, edgeColor, title, subtitle, titleSize = 44, subSize = 25, parent = scene, inspect = null }) {
+    const geom = new THREE.BoxGeometry(w, h, d);
+    const sideMat = new THREE.MeshStandardMaterial({
+      color: color,
+      roughness: 0.42,
+      metalness: 0.18
+    });
+
+    let topMat = sideMat;
+    if (title || subtitle) {
+      const hexStr = '#' + new THREE.Color(color).getHexString();
+      const edgeStr = edgeColor ? '#' + new THREE.Color(edgeColor).getHexString() : null;
+      const tex = createLabelTexture(title, subtitle, hexStr, edgeStr, titleSize, subSize);
+      topMat = new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: 0.35,
+        metalness: 0.12
+      });
+    }
+
+    const materials = [sideMat, sideMat, topMat, sideMat, sideMat, sideMat];
+    const mesh = new THREE.Mesh(geom, materials);
+    mesh.position.set(x, y + h * 0.5, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+
+    if (edgeColor) {
+      const edges = new THREE.EdgesGeometry(geom);
+      const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: edgeColor, transparent: true, opacity: 0.85 }));
+      mesh.add(line);
+    }
+
+    parent.add(mesh);
+    const info = inspect || (title ? { key: title } : null);
+    if (info && (info.read || hardwareSpecs[info.key])) {
+      mesh.userData.inspect = info;
+      hardwareBlocks.add(mesh);
+    }
+    return mesh;
+  }
+
+  // --- 1. ATX Motherboard PCB Base (Aligned Border from v2.14) ---
+  const pcbW = 28.0;
+  const pcbD = 19.6;
+  const pcbH = 0.36;
+  const pcbMesh = create3DBlock({
+    w: pcbW, h: pcbH, d: pcbD,
+    x: 0, y: -pcbH, z: 0,
+    color: 0x131a26,
+    inspect: { key: 'ATX Motherboard PCB' },
+    edgeColor: 0x3b4d6b
+  });
+
+  // Aligned Inner PCB Silkscreen & Watermark Plane
+  const pcbCanvas = document.createElement('canvas');
+  pcbCanvas.width = 2048;
+  pcbCanvas.height = 1434;
+  const pCtx = pcbCanvas.getContext('2d');
+  pCtx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+  pCtx.lineWidth = 6;
+  pCtx.strokeRect(24, 24, pcbCanvas.width - 48, pcbCanvas.height - 48);
+
+  // Subtle decorative PCB traces
+  pCtx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+  pCtx.lineWidth = 3;
+  for (let i = 1; i <= 14; i++) {
+    pCtx.beginPath();
+    pCtx.moveTo(40, i * 95);
+    pCtx.lineTo(pcbCanvas.width - 40, i * 95);
+    pCtx.stroke();
+  }
+
+  // Clean v2.14 Watermark positioned clearly on bottom-left PCB area
+  pCtx.fillStyle = 'rgba(148, 163, 184, 0.24)';
+  pCtx.font = '700 84px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  pCtx.textAlign = 'left';
+  pCtx.fillText('ATX MOTHERBOARD PCB', 90, 1080);
+  pCtx.fillStyle = 'rgba(148, 163, 184, 0.18)';
+  pCtx.font = '500 52px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  pCtx.fillText('Multi-Layer Low-Loss Copper Trace', 90, 1165);
+
+  pCtx.fillStyle = 'rgba(203, 213, 225, 0.62)';
+  pCtx.font = '600 38px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  pCtx.fillText('v3.2.1', 90, 1240);
+  pCtx.font = '500 34px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  pCtx.fillText('© 2026 - Massimiliano Leone ', 90, 1285);
+  pCtx.font = '500 34px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  pCtx.fillText('CC BY-NC-ND 4.0', 90, 1320);
+  const pcbTex = new THREE.CanvasTexture(pcbCanvas);
+  pcbTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const pcbDecal = new THREE.Mesh(
+    new THREE.PlaneGeometry(pcbW - 0.1, pcbD - 0.1),
+    new THREE.MeshBasicMaterial({ map: pcbTex, transparent: true, depthWrite: false })
+  );
+  pcbDecal.rotation.x = -Math.PI / 2;
+  pcbDecal.position.y = 0.01;
+  scene.add(pcbDecal);
+
+  // --- 2. CPU Silicon Package (SoC) & Internal Hierarchy ---
+  const cpuGroup = new THREE.Group();
+  scene.add(cpuGroup);
+
+  // CPU Substrate Base
+  create3DBlock({
+    w: 16.6, h: 0.42, d: 8.4,
+    x: -4.2, y: 0, z: -4.2,
+    color: 0x0f2542,
+    edgeColor: 0x38bdf8,
+    inspect: { key: 'CPU Silicon Package (SoC)' },
+    parent: cpuGroup
+  });
+
+  // Top Header Banner on CPU Package
+  const cpuHeaderTex = createLabelTexture('CPU SILICON PACKAGE (SoC)', '', '#0f2542', null, 62, 0);
+  const cpuHeaderPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(14.0, 1.35),
+    new THREE.MeshBasicMaterial({ map: cpuHeaderTex, transparent: true })
+  );
+  cpuHeaderPlane.rotation.x = -Math.PI / 2;
+  cpuHeaderPlane.position.set(-4.2, 0.44, -7.55);
+  cpuGroup.add(cpuHeaderPlane);
+
+  // Core Execution Stack (Left column inside CPU)
+  create3DBlock({
+    w: 4.1, h: 0.44, d: 1.75,
+    x: -9.8, y: 0.42, z: -5.8,
+    color: 0x1d4ed8, edgeColor: 0x60a5fa,
+    title: 'ALU & REGISTERS', subtitle: '64-Bit Math / Logic',
+    titleSize: 54, subSize: 34, parent: cpuGroup
+  });
+
+  create3DBlock({
+    w: 4.1, h: 0.44, d: 1.75,
+    x: -9.8, y: 0.42, z: -3.65,
+    color: 0x1e40af, edgeColor: 0x60a5fa,
+    title: 'CORE EXECUTION', subtitle: 'ALU • Registers • LSU',
+    titleSize: 54, subSize: 34, parent: cpuGroup
+  });
+
+  create3DBlock({
+    w: 4.1, h: 0.44, d: 1.75,
+    x: -9.8, y: 0.42, z: -1.5,
+    color: 0x1d4ed8, edgeColor: 0x60a5fa,
+    title: 'LOAD/STORE UNIT', subtitle: 'Memory Address Gen',
+    titleSize: 54, subSize: 34, parent: cpuGroup
+  });
+
+  // L1, L2, L3 Caches (3D Blocks)
+  create3DBlock({
+    w: 2.2, h: 0.48, d: 6.05,
+    x: -6.0, y: 0.42, z: -3.65,
+    color: 0x0f766e, edgeColor: 0x2dd4bf,
+    title: 'L1 CACHE', subtitle: '64 KB • ~1 ns',
+    titleSize: 66, subSize: 44, parent: cpuGroup
+  });
+
+  create3DBlock({
+    w: 2.5, h: 0.56, d: 6.05,
+    x: -3.15, y: 0.42, z: -3.65,
+    color: 0x047857, edgeColor: 0x34d399,
+    title: 'L2 CACHE', subtitle: '2 MB • ~4 ns',
+    titleSize: 66, subSize: 44, parent: cpuGroup
+  });
+
+  create3DBlock({
+    w: 3.8, h: 0.66, d: 6.05,
+    x: 0.55, y: 0.42, z: -3.65,
+    color: 0x0369a1, edgeColor: 0x38bdf8,
+    title: 'L3 CACHE (LLC)', subtitle: '32–96 MB • ~14 ns',
+    titleSize: 56, subSize: 36, parent: cpuGroup
+  });
+
+  // --- 3. Configurable DDR5 System RAM Banks (True 3D Tall DIMM Sticks) ---
+  const ramGroup = new THREE.Group();
+  scene.add(ramGroup);
+  const ramSlots = [];
+  const dimmBase = 0.25;
+  const dimmHeight = 1.18;
+  const channelColors = [0x4ade80, 0x22d3ee, 0xfbbf24, 0xe879f9];
+  const channelNames = ['A', 'B', 'C', 'D'];
+  const channelBits = 64;
+  const ddrRate = 4800; // MT/s, illustrative DDR5-4800 at a fixed data rate.
+  let ramChannelCount = 2;
+  const slotPlan = (channels, count) => Array.from({length: channels * 2}, (_, i) => {
+    const channel = Math.floor(i / 2), socket = i % 2 + 1;
+    return {channel, id: channelNames[channel] + socket,
+      installed: channel + (socket === 2 ? 0 : channels) < count};
+  });
+  const populatedChannels = () => new Set(ramSlots.filter(s => s.installed).map(s => s.channel)).size;
+  const peakBandwidth = () => populatedChannels() * channelBits / 8 * ddrRate / 1000;
+  create3DBlock({
+    w: 1.30, h: 0.30, d: 2.45, x: 3.30, y: 0.42, z: -3.65,
+    color: 0x14532d, edgeColor: 0x4ade80, title: 'IMC', subtitle: 'DDR5', parent: cpuGroup,
+    inspect: { key: 'IMC', label: 'Integrated Memory Controller', read: () => [
+      `${ramChannelCount} × ${channelBits} bits configured; ${populatedChannels()} populated`,
+      `DDR5-${ddrRate} (${ddrRate / 2} MHz DRAM clock); ${peakBandwidth().toFixed(1)} GB/s theoretical peak`,
+      '~80 ns modeled CPU-to-RAM path; not a measured controller latency'
+    ] }
+  });
+
+  function rebuildRamBanks(count) {
+    clearOwnedMeshes(ramGroup);
+    ramSlots.length = 0;
+    const baseW = 6.2;
+    const baseD = 8.4;
+    const centerX = 8.4;
+    const centerZ = -4.2;
+
+    // DIMM Slot Base
+    create3DBlock({
+      w: baseW, h: 0.25, d: baseD,
+      x: centerX, y: 0, z: centerZ,
+      color: 0x162136, edgeColor: 0x3b82f6,
+      inspect: { key: 'DDR5 DIMM Slot Base', read: () => [
+        `${ramChannelCount} × ${channelBits} bits configured; ${populatedChannels()} populated`,
+        `DDR5-${ddrRate} (${ddrRate / 2} MHz DRAM clock)`,
+        '~80 ns modeled CPU-to-RAM path; not DRAM CAS latency'
+      ] },
+      parent: ramGroup
+    });
+
+    const plan = slotPlan(ramChannelCount, count);
+    const spacing = (baseW - 0.8) / plan.length;
+    const stickW = Math.min(0.68, spacing * 0.72);
+    const startX = centerX - (baseW - 0.8) / 2 + spacing / 2;
+    plan.forEach((slot, i) => {
+      slot.x = startX + i * spacing;
+      ramSlots.push(slot);
+      create3DBlock({
+        w: stickW, h: slot.installed ? dimmHeight : 0.12, d: 7.7,
+        x: slot.x, y: dimmBase, z: centerZ,
+        color: slot.installed ? 0x1e3a8a : 0x1e293b, edgeColor: channelColors[slot.channel],
+        title: slot.id, subtitle: slot.installed ? 'DDR5' : 'EMPTY',
+        titleSize: 110, subSize: 70, parent: ramGroup,
+        inspect: { label: `DDR5 ${slot.installed ? 'DIMM' : 'empty socket'} ${slot.id}`, read: () => [
+          `Wired to channel ${channelNames[slot.channel]}; ${channelBits} shared data bits (2 × 32-bit DDR5 subchannels)`,
+          slot.installed ? `DDR5-${ddrRate} assumed (${ddrRate / 2} MHz DRAM clock); actual rates depend on platform and population` : 'No DIMM installed',
+          slot.installed ? '~80 ns modeled CPU-to-RAM path; not DRAM CAS latency' : 'No memory access to an empty socket'
+        ] }
+      });
+    });
+    rebuildRamBus();
+  }
+  // --- 4. NVMe M.2 SSD (M.2_1) ---
+  create3DBlock({
+    w: 7.4, h: 0.30, d: 1.75,
+    x: -1.8, y: 0, z: 1.65,
+    color: 0x0c4a6e, edgeColor: 0x38bdf8,
+    title: 'NVMe M.2 SSD (M.2_1)',
+    subtitle: 'CPU PCIe 5.0 x4 • ~14 GB/s',
+    titleSize: 46, subSize: 30
+  });
+
+  // --- 5. GPU + VRAM (PCIe x16) ---
+  create3DBlock({
+    w: 9.2, h: 0.78, d: 2.35,
+    x: -1.8, y: 0, z: 4.55,
+    color: 0x581c87, edgeColor: 0xc084fc,
+    title: 'GPU + VRAM (PCIe x16)',
+    subtitle: 'Shaders + GDDR6X • PCIe 5.0 x16',
+    titleSize: 48, subSize: 30
+  });
+
+  // --- 6. PCH & Peripherals Subsystem (Toggleable Group) ---
+  const pchIoGroup = new THREE.Group();
+  scene.add(pchIoGroup);
+
+  // PCH Chipset
+  create3DBlock({
+    w: 5.8, h: 0.54, d: 2.75,
+    x: 8.6, y: 0, z: 3.9,
+    color: 0x881337, edgeColor: 0xfb7185,
+    title: 'PCH (CHIPSET)',
+    subtitle: 'Southbridge • DMI 4.0 x8',
+    titleSize: 50, subSize: 32,
+    parent: pchIoGroup
+  });
+
+  // USB 3.2 Device
+  create3DBlock({
+    w: 5.2, h: 0.38, d: 1.75,
+    x: -2.0, y: 0, z: 7.75,
+    color: 0x115e59, edgeColor: 0x2dd4bf,
+    title: 'USB 3.2 DEVICE',
+    subtitle: 'External SSD / Peripherals (20 Gbps)',
+    titleSize: 48, subSize: 28,
+    parent: pchIoGroup
+  });
+
+  // PCH I/O Ports
+  create3DBlock({
+    w: 5.6, h: 0.40, d: 1.75,
+    x: 4.2, y: 0, z: 7.75,
+    color: 0x9f1239, edgeColor: 0xfda4af,
+    title: 'PCH I/O PORTS',
+    subtitle: 'USB 3.2 • SATA • LAN • Audio',
+    titleSize: 48, subSize: 28,
+    parent: pchIoGroup
+  });
+
+  // SATA III Drive
+  create3DBlock({
+    w: 5.2, h: 0.46, d: 1.75,
+    x: 10.2, y: 0, z: 7.75,
+    color: 0x9a3412, edgeColor: 0xfb923c,
+    title: 'SATA III DRIVE',
+    subtitle: '2.5" SSD / HDD Storage (6 Gbps)',
+    titleSize: 48, subSize: 28,
+    parent: pchIoGroup
+  });
+
+  // --- 7. 3D Data Flow Pathways & Animated Packet Meshes ---
+  const pathways = [
+    {
+      id: 0, key: '0',
+      name: '0. ALU/Registers ↔ Core Exec ↔ LSU',
+      meta: '~0.25–0.5 ns (1–2 cycles) • Register/AGU • >2 TB/s',
+      color: 0x60a5fa, hex: '#60a5fa', enabled: true, isCpuInternal: true, isPchIo: false,
+      speed: 4.8,
+      routes: [
+        [[-9.8, 0.77, -4.925], [-9.8, 0.77, -4.525]], // ALU <-> Core
+        [[-9.8, 0.77, -2.775], [-9.8, 0.77, -2.375]]  // Core <-> LSU
+      ]
+    },
+    {
+      id: 1, key: '1',
+      name: '1. LSU (Core) ↔ L1 Cache',
+      meta: '~1 ns (4 cycles) • Fastest Cache • ~1 TB/s+',
+      color: 0x22d3ee, hex: '#22d3ee', enabled: true, isCpuInternal: true, isPchIo: false,
+      speed: 3.6,
+      coords: [[-7.75, 0.85, -1.5], [-7.35, 0.85, -1.5], [-7.35, 0.85, -3.65], [-7.1, 0.85, -3.65]]
+    },
+    {
+      id: 2, key: '2',
+      name: '2. L1 ↔ L2 Cache (Private Core)',
+      meta: '~4 ns (12–14 cycles) • Very Fast',
+      color: 0x34d399, hex: '#34d399', enabled: true, isCpuInternal: true, isPchIo: false,
+      speed: 2.5,
+      coords: [[-4.9, 0.85, -3.65], [-4.4, 0.85, -3.65]]
+    },
+    {
+      id: 3, key: '3',
+      name: '3. L2 ↔ L3 Cache (Shared Ring/Mesh)',
+      meta: '~12–15 ns (40+ cycles) • Shared',
+      color: 0x38bdf8, hex: '#38bdf8', enabled: true, isCpuInternal: true, isPchIo: false,
+      speed: 1.75,
+      coords: [[-1.9, 0.85, -3.65], [-1.35, 0.85, -3.65]]
+    },
+    {
+      id: 4, key: '4',
+      name: '4. IMC ↔ System RAM (shared DDR5)',
+      meta: '~80 ns • DDR5 memory controller',
+      color: 0x4ade80, hex: '#4ade80', enabled: true, isCpuInternal: false, isPchIo: false,
+      speed: 1.15 // One trunk per controller channel; one tap per wired socket.
+    },
+    {
+      id: 5, key: '5',
+      name: '5. NVMe SSD ↔ System RAM (DMA)',
+      meta: '~15,000 ns (15 µs) • CPU PCIe 5.0 x4',
+      color: 0xfbbf24, hex: '#fbbf24', enabled: true, isCpuInternal: false, isPchIo: false,
+      speed: 0.58,
+      coords: [[1.9, 0.25, 1.65], [4.8, 0.25, 1.65], [4.8, 0.25, -2.0], [5.3, 0.25, -2.0]]
+    },
+    {
+      id: 6, key: '6',
+      name: '6. CPU / RAM ↔ GPU & VRAM',
+      meta: 'Draw Calls + Textures • PCIe 5.0 x16',
+      color: 0xc084fc, hex: '#c084fc', enabled: true, isCpuInternal: false, isPchIo: false,
+      speed: 0.92,
+      coords: [[-5.0, 0.28, 0.0], [-7.4, 0.28, 0.0], [-7.4, 0.28, 4.55], [-6.4, 0.28, 4.55]]
+    },
+    {
+      id: 7, key: '7',
+      name: '7. DirectStorage (NVMe SSD → GPU)',
+      meta: 'Optional direct-transfer illustration; idle in these presets',
+      color: 0x818cf8, hex: '#818cf8', enabled: true, isCpuInternal: false, isPchIo: false,
+      speed: 0.70, bidirectional: false,
+      coords: [[-1.8, 0.32, 2.52], [-1.8, 0.32, 3.38]]
+    },
+    {
+      id: 8, key: '8',
+      name: '8. PCH (Chipset) ↔ CPU (DMI 4.0 x8)',
+      meta: '~2–4 ns • DMI 4.0 x8 (~16 GB/s) • Southbridge',
+      color: 0xfb7185, hex: '#fb7185', enabled: true, isCpuInternal: false, isPchIo: true,
+      speed: 0.80,
+      coords: [[3.2, 0.25, 0.0], [3.2, 0.72, 2.2], [7.2, 0.72, 2.2], [7.2, 0.25, 2.525]]
+    },
+    {
+      id: 9, key: '9',
+      name: '9. PCH ↔ PCH I/O Controller Hub',
+      meta: 'Internal Chipset Fabric • PCIe / I/O Bus',
+      color: 0xf472b6, hex: '#f472b6', enabled: true, isCpuInternal: false, isPchIo: true,
+      speed: 0.48,
+      coords: [[7.8, 0.25, 5.28], [7.8, 0.25, 6.1], [4.2, 0.25, 6.1], [4.2, 0.25, 6.88]]
+    },
+    {
+      id: 10, key: '.',
+      name: '10. PCH I/O ↔ USB 3.2 Peripheral',
+      meta: 'USB 3.2 Gen 2x2 • 10–20 Gbps External Bus',
+      color: 0x2dd4bf, hex: '#2dd4bf', enabled: true, isCpuInternal: false, isPchIo: true,
+      speed: 0.34,
+      coords: [[1.4, 0.25, 7.75], [0.6, 0.25, 7.75]]
+    },
+    {
+      id: 11, key: ',',
+      name: '11. PCH I/O ↔ SATA III Storage',
+      meta: 'AHCI / SATA 3.0 • 6 Gbps (~550 MB/s)',
+      color: 0xfb923c, hex: '#fb923c', enabled: true, isCpuInternal: false, isPchIo: true,
+      speed: 0.22,
+      coords: [[7.0, 0.25, 7.75], [7.6, 0.25, 7.75]]
+    }
+  ];
+
+  // Scenario inputs and assumed sustained capacities, not hardware measurements.
+  const workloadPresets = {
+    gaming: {label:'Gaming', scenario:'Asset-streaming render',
+      explanation:'At the 60 FPS target, assume 6 GB/s of NVMe asset reads and 8 GB/s of GPU uploads. DDR5 sees 6 GB/s of writes and 22 GB/s of reads (8 uploads + 14 game-side reads). Local VRAM traffic is 620 GB/s. CPU and GPU stages use 8 ms and 11 ms per frame; compare each independently with the 16.67 ms frame budget.',
+      cpuActivity:[.64,.72,.54,.48], links:{4:[6,22],5:[6,0],6:[8,0]},
+      vram:620, cpuMs:8, gpuMs:11},
+    ai: {label:'AI Inference', scenario:'GPU inference with host staging',
+      explanation:'Steady-state inference assumes 32 GB/s of host-to-GPU input and 2 GB/s of results. DDR5 writes 20 GB/s (2 results + 18 host staging) and reads 70 GB/s (32 uploads + 38 host staging). GPU kernels request 720 GB/s of local VRAM bandwidth and 75% of the assumed compute budget. Cold model loading from storage is excluded.',
+      cpuActivity:[.36,.41,.32,.52], links:{4:[20,70],6:[32,2]}, vram:720, gpuCompute:.75},
+    copy: {label:'File Copy', scenario:'Buffered NVMe-to-SATA SSD copy',
+      explanation:'Request 1 GB/s from NVMe through a RAM buffer, then across DMI and the chipset fabric to SATA. Each copied byte produces one DDR5 write and one DDR5 read. The assumed SATA SSD write ceiling (0.55 GB/s) is distinct from the SATA link payload budget (0.60 GB/s). The copy rate is capped by the tightest resource. DDR5 carries twice the delivered copy rate. No GPU, USB, or direct-storage payload.',
+      cpuActivity:[.08,.12,.08,.10], links:{4:[1,1],5:[1,0],8:[1,0],9:[1,0],11:[1,0]}}
+  };
+  const linkLimits = {
+    4:['DDR5', null, true], 5:['NVMe PCIe x4 / source read',14,false],
+    6:['GPU PCIe x16',56,false], 8:['DMI x8 (shared uplink)',14,false],
+    9:['PCH fabric (shared)',12,true], 10:['USB',2,false], 11:['SATA link payload budget',.60,false]
+  };
+  const pct = n => `${Math.round(n * 100)}%`;
+  const amount = n => Number(n.toFixed(2)).toString();
+  function estimateWorkload(preset, memoryPeak) {
+    const resources = [];
+    function add(id, name, request, cap, unit, pair = null) {
+      if (!request) return;
+      resources.push({id,name,request,cap,unit,pair,pressure:cap ? request / cap : Infinity});
+    }
+    for (const [id, [name, capacity, shared]] of Object.entries(linkLimits)) {
+      const pair = preset.links[id] || [0,0];
+      add(Number(id), name, shared ? pair[0] + pair[1] : Math.max(...pair),
+        Number(id) === 4 ? memoryPeak : capacity, 'GB/s', pair);
+    }
+    if (preset === workloadPresets.copy) add('sata','SATA SSD write',preset.links[11][0],.55,'GB/s');
+    add('vram','Local VRAM bandwidth',preset.vram,650,'GB/s');
+    add('cpu','CPU frame stage',preset.cpuMs,1000/60,'ms');
+    add('gpu','GPU frame stage',preset.gpuMs,1000/60,'ms');
+    add('compute','GPU compute budget',preset.gpuCompute ? preset.gpuCompute * 100 : 0,100,'%');
+    resources.sort((a,b) => b.pressure - a.pressure);
+    const top = resources[0];
+    const scale = top ? Math.min(1,1 / top.pressure) : 1;
+    return {resources, top, scale};
+  }
+  let workload = null, resultNow = null, traceIndex = -1, savedRam = null;
+  const ui = id => document.getElementById(id);
+  const lens = ui('lensOn'), compare = ui('compareOn'), badge = ui('lensBadge');
+  const outline = new THREE.Box3Helper(new THREE.Box3(),0xfb7185);
+  outline.visible = false;
+  scene.add(outline);
+  let anchor = null;
+  const screenPoint = new THREE.Vector3();
+  const targetKeys = {4:'IMC',5:'NVMe M.2 SSD (M.2_1)',9:'PCH (CHIPSET)',sata:'SATA III DRIVE',cpu:'CORE EXECUTION',gpu:'GPU + VRAM (PCIe x16)',vram:'GPU + VRAM (PCIe x16)',compute:'GPU + VRAM (PCIe x16)'};
+  const traces = {
+    gaming:[[5,'Read NVMe assets','6 GB/s requested into host memory.'],[4,'Stage assets in DDR5','6 GB/s writes and 22 GB/s reads, including game-side reads.'],['cpu','Prepare the frame','CPU stage uses 8 ms of the 16.67 ms frame budget.'],[6,'Upload to GPU','8 GB/s requested over PCIe.'],['vram','Render from local VRAM','620 GB/s of local VRAM demand; this is not PCIe traffic.']],
+    ai:[[4,'Stage tensors in DDR5','20 GB/s writes and 70 GB/s reads, including host staging.'],[6,'Upload input tensors','32 GB/s requested from host to GPU.',0],['vram','Run inference kernels','720 GB/s of local VRAM demand and 75% of the modeled compute budget.'],[6,'Return results','2 GB/s requested from GPU to host.',1]],
+    copy:[[5,'Read from NVMe','DMA transfers source bytes into the host buffer.'],[4,'Write to DDR5','Each copied byte is written to RAM once.',0],[4,'Read from DDR5','Each byte is read back once. Together, these two steps use twice the copy rate.',1],[8,'Cross DMI','The buffered data crosses the CPU-to-chipset uplink.'],[9,'Cross the chipset fabric','The chipset forwards the data to the storage controller.'],[11,'Transfer over SATA','The SATA link carries the delivered copy rate.'],['sata','Write to the SATA SSD','The SSD caps delivery at 0.55 GB/s in this scenario.']]
+  };
+  const steps = () => traces[workloadSelect.value] || [];
+  const step = () => steps()[traceIndex];
+  const kind = r => !Number.isFinite(r.top.pressure) ? 'Blocked' : r.scale < 1 ? 'Limiting' : 'Least headroom';
+  const colorFor = r => r.scale < 1 ? 0xfb7185 : 0xfbbf24;
+  const channelPeak = n => n * channelBits / 8 * ddrRate / 1000;
+  function compareState() {
+    const n = savedRam ? Math.min(...savedRam) : populatedChannels();
+    const alt = n >= 3 ? 2 : 4;
+    return {n,alt,before:estimateWorkload(workload,channelPeak(n)),after:estimateWorkload(workload,channelPeak(alt))};
+  }
+  function redrawRam() { ramMode.value=String(ramChannelCount); rebuildRamBanks(ramBanks); updateRamControls(); }
+  function restoreRam() {
+    if (!savedRam) return;
+    [ramChannelCount,ramBanks]=savedRam;
+    savedRam=null;
+    redrawRam();
+  }
+  function renderLens(r) {
+    ui('lensTools').hidden=!r;
+    const ai=workload===workloadPresets.ai;
+    ui('compareTools').hidden=!ai;
+    ui('compareResult').hidden=!ai || !compare.checked;
+    ui('preview').setAttribute('aria-pressed',String(!!savedRam));
+    ui('preview').textContent=savedRam?'Restore current board':'Show alternative on board';
+    ui('ramChannelMode').disabled=ui('ramBanksSlider').disabled=!!savedRam;
+    if (ai && compare.checked) {
+      const {n,alt,before,after}=compareState();
+      const f=r=>`${(100*r.scale).toFixed(1)}% of target · ${r.top.name} (${kind(r).toLowerCase()})`;
+      const delta=(after.scale-before.scale)*100;
+      ui('compareText').textContent=`Current (${n} populated): ${f(before)}. Alternative (${alt} populated): ${f(after)}. Change: ${delta>=0?'+':''}${delta.toFixed(1)} percentage points. ${savedRam?'Showing alternative.':'Showing current board.'}`;
+    }
+    const active=step();
+    ui('tracePanel').hidden=!active;
+    ui('traceStart').setAttribute('aria-expanded',String(!!active));
+    ui('traceStart').textContent=active?'End trace':'Trace workload';
+    if (r && active) {
+      const [id,title,note,dir]=active;
+      const res=r.resources.find(x=>x.id===id);
+      const rate=res?.unit==='GB/s'?` Delivered: ${amount((dir===undefined?res.request:res.pair[dir])*r.scale)} GB/s.`:'';
+      ui('traceText').textContent=`${traceIndex+1}/${steps().length} · ${title}. ${note}${rate} Guided route, not packet timing.`;
+      ui('tracePrev').disabled=traceIndex===0;
+      ui('traceNext').disabled=traceIndex===steps().length-1;
+    }
+  }
+  function boardFocus() {
+    outline.visible=false; anchor=null; badge.hidden=true;
+    if (!resultNow || (!lens.checked && !step())) return;
+    const t=step(), top=resultNow.top, id=t?t[0]:top.id;
+    const path=typeof id==='number'?pathways[id]:null;
+    if (path && !path.group.visible && (t || id!==4)) return;
+    const mesh=[...hardwareBlocks].find(m=>m.userData.inspect.key===targetKeys[id]);
+    const color=t?0x7dd3fc:colorFor(resultNow);
+    if (mesh) {
+      for (let m=mesh;m;m=m.parent) if (!m.visible) return;
+      outline.box.setFromObject(mesh).expandByScalar(.13);
+      outline.material.color.setHex(color); outline.visible=true;
+      anchor=outline.box.getCenter(new THREE.Vector3()); anchor.y=outline.box.max.y+.25;
+    } else if (path?.coords) {
+      anchor=new THREE.Vector3(...path.coords[Math.floor(path.coords.length/2)]); anchor.y+=.25;
+    }
+    if (!anchor) return;
+    badge.style.color='#'+color.toString(16).padStart(6,'0');
+    badge.textContent=t?`${traceIndex+1}/${steps().length} · ${t[1]}`:
+      `${kind(resultNow)} · ${top.name}: ${top.cap?`${amount(top.cap)} ${top.unit} capacity`:'no populated channel'}`;
+  }
+  function positionBadge() {
+    if (!anchor) return;
+    screenPoint.copy(anchor).project(camera);
+    const x=(screenPoint.x+1)*innerWidth/2,y=(1-screenPoint.y)*innerHeight/2;
+    badge.hidden=Math.abs(screenPoint.x)>1 || Math.abs(screenPoint.y)>1 || Math.abs(screenPoint.z)>1 || y<40;
+    if (!badge.hidden) {badge.style.left=`${x}px`;badge.style.top=`${y-8}px`;}
+  }
+  function refreshView(){sync3DVisibility();renderPathwayList();}
+  lens.addEventListener('change',refreshView);
+  compare.addEventListener('change',()=>{if(!compare.checked && savedRam)restoreRam();else refreshView();});
+  ui('preview').addEventListener('click',()=>{
+    if (savedRam) {restoreRam();return;}
+    if (workload!==workloadPresets.ai || !compare.checked) return;
+    const {alt}=compareState();
+    savedRam=[ramChannelCount,ramBanks];ramChannelCount=ramBanks=alt;redrawRam();
+  });
+  function setTrace(n){traceIndex=n;refreshView();}
+  ui('traceStart').addEventListener('click',()=>setTrace(traceIndex<0?0:-1));
+  ui('tracePrev').addEventListener('click',()=>setTrace(Math.max(0,traceIndex-1)));
+  ui('traceNext').addEventListener('click',()=>setTrace(Math.min(steps().length-1,traceIndex+1)));
+  const workloadSelect = document.getElementById('workloadPreset');
+  const workloadStatus = document.getElementById('workloadStatus');
+  const workloadExplanation = document.getElementById('workloadExplanation');
+  const workloadResources = document.getElementById('workloadResources');
+  function refreshWorkload() {
+    const result = workload ? estimateWorkload(workload, peakBandwidth()) : null;
+    resultNow=result;
+    renderLens(result);
+    const byId = new Map(result?.resources.map(r => [r.id,r]) || []);
+    for (const p of pathways) {
+      const r = byId.get(p.id);
+      p.demand = r?.pressure ?? (workload ? workload.cpuActivity[p.id] || 0 : 1);
+      p.utilization = !workload ? 1 : Number.isFinite(p.demand) ? Math.min(1,p.demand * result.scale) : 0;
+      p.flowPair = r?.pair || null;
+      p.workloadResource = r;
+    }
+    workloadResources.replaceChildren();
+    if (!workload) {
+      workloadStatus.textContent = 'Choose a preset to see illustrative bus utilization.';
+      workloadExplanation.textContent = 'Manual view animates the enabled routes without estimating utilization.';
+      return;
+    }
+    const {top,scale,resources} = result;
+    const status = !Number.isFinite(top.pressure) ? 'Blocked: no populated DDR5 channel.' :
+      `${kind(result)}: ${top.name} (${pct(top.pressure)} requested).`;
+    workloadStatus.textContent = `${savedRam ? 'Alternative · ' : ''}${workload.scenario}. ${status} ${pct(scale)} of target delivered. Simulated.`;
+    workloadExplanation.textContent = workload.explanation;
+    for (const r of resources) {
+      const row = document.createElement('li');
+      row.classList.toggle('limit',r === top && scale < 1);
+      const demand = Number.isFinite(r.pressure) ? pct(r.pressure) : 'blocked';
+      const delivered = r.cap ? pct(r.pressure * scale) : '0%';
+      row.textContent = `${r.name}: ${amount(r.request)} / ${amount(r.cap)} ${r.unit} (${demand} demand; ${delivered} used).`;
+      workloadResources.appendChild(row);
+    }
+  }
+  function isHighlighted(p) { return !!resultNow && lens.checked && resultNow.top.id === p.id; }
+  function packetDisplay(p, packet) {
+    if (!workload) return {visible:true, dir:packet.dir};
+    const pair = p.flowPair;
+    if (p.utilization <= 0) return {visible:false, dir:packet.dir};
+    if (!pair || !pair[0] || !pair[1]) return {
+      visible:packet.rank < Math.ceil(packet.count * p.utilization),
+      dir:pair ? (pair[0] ? 1 : -1) : packet.dir
+    };
+    const direction = packet.dir === 1 ? 0 : 1;
+    const count = direction ? Math.floor(packet.count / 2) : Math.ceil(packet.count / 2);
+    const relative = pair[direction] / Math.max(...pair);
+    return {visible:Math.floor(packet.rank / 2) < Math.ceil(count * p.utilization * relative), dir:packet.dir};
+  }
+  function applyWorkload(key) {
+    traceIndex=-1; compare.checked=false;
+    if(savedRam)restoreRam();
+    workload = Object.prototype.hasOwnProperty.call(workloadPresets, key) ? workloadPresets[key] : null;
+    soloMode = false;
+    soloIndex = null;
+    hidePchIo = false;
+    const pchToggle = document.getElementById('btnTogglePch');
+    pchToggle.textContent = 'Hide PCH & I/O';
+    pchToggle.classList.remove('active-toggle');
+    for (const p of pathways) p.enabled = true; // Presets change traffic, not topology.
+    updateSoloButtonUI();
+    sync3DVisibility();
+    renderPathwayList();
+    showToast(workload ? `Workload: ${workload.label}` : 'Manual view');
+  }
+  workloadSelect.addEventListener('change', e => applyWorkload(e.target.value));
+  // v2.14 bus and packet model, scaled to the v2.17 motherboard.
+  const legacyUnit = 0.05;
+  const busOpacity = 0.72;
+  const packetGeom = new THREE.SphereGeometry(2.5 * legacyUnit, 10, 10);
+  const haloGeom = new THREE.SphereGeometry(4.2 * legacyUnit, 8, 8);
+  const packetMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  function clearOwnedMeshes(group) {
+    const resources = new Set();
+    group.traverse(obj => {
+      hardwareBlocks.delete(obj);
+      if (obj.geometry && obj.geometry !== packetGeom && obj.geometry !== haloGeom) resources.add(obj.geometry);
+      for (const mat of [].concat(obj.material || [])) {
+        if (mat === packetMat) continue;
+        if (mat.map) resources.add(mat.map);
+        resources.add(mat);
+      }
+    });
+    while (group.children.length) group.remove(group.children[0]);
+    resources.forEach(resource => resource.dispose());
+  }
+  function addBusPath(p, coords, { color = p.color, animate = true, draw = true, opacity = busOpacity, segmented = false, phase = 0 } = {}) {
+    const points = coords.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+    let curve;
+    if (segmented) {
+      curve = new THREE.CurvePath();
+      for (let i = 1; i < points.length; i++) curve.add(new THREE.LineCurve3(points[i - 1], points[i]));
+    } else {
+      curve = points.length === 2 ? new THREE.LineCurve3(...points) :
+        new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.08);
+    }
+    if (draw) {
+      const tubeGeom = new THREE.TubeGeometry(curve, Math.max(12, points.length * 10), 1.4 * legacyUnit, 8, false);
+      const tubeMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity });
+      tubeMat.userData.baseOpacity = opacity;
+      tubeMat.userData.baseColor = color;
+      p.group.add(new THREE.Mesh(tubeGeom, tubeMat));
+      p.tubeMats.push(tubeMat);
+    }
+    if (!animate) return;
+    const len = curve.getLength();
+    const count = Math.max(2, Math.min(5, Math.round(len / (42 * legacyUnit))));
+    const haloMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45 });
+    for (let i = 0; i < count; i++) {
+      const mesh = new THREE.Mesh(packetGeom, packetMat);
+      mesh.add(new THREE.Mesh(haloGeom, haloMat));
+      p.group.add(mesh);
+      p.packets.push({ mesh, curve, rank: i, count, offset: (i / count + phase) % 1,
+        speed: p.speed * 42 * legacyUnit / Math.max(25 * legacyUnit, len),
+        dir: p.bidirectional !== false && i % 2 === 1 ? -1 : 1 });
+    }
+  }
+  pathways.forEach(p => {
+    p.group = new THREE.Group();
+    scene.add(p.group);
+    p.tubeMats = [];
+    p.packets = [];
+    const routes = p.routes || (p.coords ? [p.coords] : []);
+    routes.forEach(coords => addBusPath(p, coords));
+  });
+  function rebuildRamBus() {
+    const p = pathways[4];
+    clearOwnedMeshes(p.group);
+    p.tubeMats.length = 0;
+    p.packets.length = 0;
+    const dimmTop = dimmBase + dimmHeight;
+    const busY = dimmTop + 0.14;
+    addBusPath(p, [[2.45, 0.72, -3.65], [2.65, 0.72, -3.65]], { animate: ramBanks > 0 });
+    for (let c = 0; c < ramChannelCount; c++) {
+      const color = channelColors[c];
+      const z = -3.65 + (c - (ramChannelCount - 1) / 2) * 0.54;
+      const slots = ramSlots.filter(slot => slot.channel === c);
+      const start = [[3.95, 0.62, z], [5.15, busY, z]];
+      let previous = start[1];
+      const active = slots.some(slot => slot.installed);
+      addBusPath(p, start, { color, animate: false, opacity: active ? busOpacity : 0.28 });
+      slots.forEach((slot, i) => {
+        const junction = [slot.x, busY, z];
+        const end = [slot.x, slot.installed ? dimmTop : dimmBase + 0.12, z];
+        addBusPath(p, [previous, junction], { color, animate: false, opacity: slots.slice(i).some(s => s.installed) ? busOpacity : 0.28 });
+        addBusPath(p, [junction, end], { color, animate: false, opacity: slot.installed ? busOpacity : 0.28 });
+        if (slot.installed) addBusPath(p, [...start, junction, end], { color, draw: false, segmented: true, phase: i * 0.23 });
+        previous = junction;
+      });
+    }
+    sync3DVisibility();
+  }
+
+  function isPathwayVisible(p) {
+    if (hidePchIo && p.isPchIo) return false;
+    if (soloMode && soloIndex !== null) {
+      return p.id === soloIndex;
+    }
+    return p.enabled;
+  }
+
+  function sync3DVisibility() {
+    refreshWorkload();
+    pchIoGroup.visible = !hidePchIo;
+    pathways.forEach((p) => {
+      const vis = isPathwayVisible(p);
+      p.group.visible = vis;
+      if (vis) {
+        p.tubeMats.forEach(mat => {
+          const base = mat.userData.baseOpacity ?? busOpacity;
+          const hot = isHighlighted(p) && (p.id !== 4 || base > .28);
+          const traced=step()?.[0]===p.id;
+          const route=resultNow && lens.checked && !step() && workload.links[p.id] && p.utilization>0;
+          mat.color.setHex(base<=.28?mat.userData.baseColor:traced?0x7dd3fc:hot?colorFor(resultNow):route && p.id!==4?0x7dd3fc:mat.userData.baseColor);
+          mat.opacity = Math.min(1, base * ((traced || hot || route) && base>.28 ? 1.35 : workload ? .55 + .45 * p.utilization : 1) *
+            (soloMode && soloIndex === p.id ? .85 / busOpacity : 1));
+        });
+        for (const packet of p.packets) {
+          const display = packetDisplay(p, packet);
+          const t=step();
+          const traceDir=t?.[0]===p.id && t[3]!==undefined ? (t[3]===0?1:-1) : 0;
+          packet.mesh.visible = display.visible && (!traceDir || display.dir===traceDir);
+          packet.displayDir = display.dir;
+          packet.mesh.scale.setScalar(workload ? .65 + .35 * p.utilization : 1);
+        }
+      }
+    });
+    boardFocus();
+  }
+
+  // --- UI Initialization ---
+  const pathwayListEl = document.getElementById('pathwayList');
+
+  function renderPathwayList() {
+    pathwayListEl.innerHTML = '';
+    pathways.forEach((p) => {
+      const card = document.createElement('div');
+      const isSoloed = soloMode && soloIndex === p.id;
+      const active = isPathwayVisible(p);
+      card.className = 'pathway-card' + (isSoloed ? ' soloed' : '') + (!active ? ' dimmed' : '') + (isHighlighted(p) ? ' workload-limit' : '');
+      const percent = Math.round(p.utilization * 100);
+      const loadLabel = !p.demand ? 'Idle · no traffic' : !Number.isFinite(p.demand) ? 'Blocked: no DIMMs' :
+        p.isCpuInternal ? `${percent}% activity (illustrative)` :
+        `${percent}% used · ${pct(p.demand)} requested${isHighlighted(p) ? (p.demand >= 1 ? ' · Capacity pressure' : ' · Near saturation') : ''}`;
+
+      card.innerHTML = `
+        <div class="pathway-info">
+          <div class="pathway-name">
+            <span class="dot" style="background:${p.hex}; box-shadow: 0 0 6px ${p.hex};"></span>
+            <span title="${p.name}">${p.name}</span>
+          </div>
+          <div class="pathway-meta" title="${p.meta}">${p.meta}</div>
+          ${workload ? `<div class="pathway-meta workload-load">${loadLabel}</div>
+          <progress class="workload-meter" aria-label="${p.name}: modeled utilization" max="100" value="${Number.isFinite(p.demand) ? percent : 0}"></progress>` : ''}
+        </div>
+        <div class="pathway-actions">
+          <button class="solo-btn ${isSoloed ? 'active' : ''}" data-solo="${p.id}" title="Solo Isolate (Alt+${p.key})">S</button>
+          <span class="key-badge">${p.key}</span>
+          <input type="checkbox" class="pathway-checkbox" data-id="${p.id}" ${p.enabled ? 'checked' : ''}>
+        </div>
+      `;
+      pathwayListEl.appendChild(card);
+    });
+
+    pathwayListEl.querySelectorAll('.pathway-checkbox').forEach(cb => {
+      cb.addEventListener('change', (e) => {
+        const id = Number(e.target.dataset.id);
+        pathways[id].enabled = e.target.checked;
+        if (soloMode) {
+          soloMode = false;
+          soloIndex = null;
+          updateSoloButtonUI();
+        }
+        sync3DVisibility();
+        renderPathwayList();
+      });
+    });
+
+    pathwayListEl.querySelectorAll('.solo-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const id = Number(e.target.dataset.solo);
+        toggleSoloPathway(id);
+      });
+    });
+  }
+
+  function updateSoloButtonUI() {
+    const btn = document.getElementById('btnSoloMode');
+    if (soloMode) {
+      btn.textContent = soloIndex !== null ? `Solo Isolate: #${soloIndex}` : 'Solo Isolate: ON';
+      btn.classList.add('active-solo');
+    } else {
+      btn.textContent = 'Solo Isolate: OFF';
+      btn.classList.remove('active-solo');
+    }
+  }
+
+  function toggleSoloPathway(id) {
+    if (soloMode && soloIndex === id) {
+      soloMode = false;
+      soloIndex = null;
+      showToast('Solo Isolate Mode: OFF');
+    } else {
+      soloMode = true;
+      soloIndex = id;
+      pathways[id].enabled = true;
+      showToast(`Solo Isolated: ${pathways[id].name}`);
+    }
+    updateSoloButtonUI();
+    sync3DVisibility();
+    renderPathwayList();
+  }
+
+  // Top Action Buttons
+  document.getElementById('btnEnableAll').addEventListener('click', () => {
+    soloMode = false;
+    soloIndex = null;
+    hidePchIo = false;
+    document.getElementById('btnTogglePch').textContent = 'Hide PCH & I/O';
+    document.getElementById('btnTogglePch').classList.remove('active-toggle');
+    pathways.forEach(p => p.enabled = true);
+    updateSoloButtonUI();
+    sync3DVisibility();
+    renderPathwayList();
+    showToast('All 12 Pathways Enabled');
+  });
+
+  document.getElementById('btnDisableAll').addEventListener('click', () => {
+    soloMode = false;
+    soloIndex = null;
+    pathways.forEach(p => p.enabled = false);
+    updateSoloButtonUI();
+    sync3DVisibility();
+    renderPathwayList();
+    showToast('All Pathways Disabled');
+  });
+
+  document.getElementById('btnCpuInternals').addEventListener('click', () => {
+    soloMode = false;
+    soloIndex = null;
+    pathways.forEach(p => p.enabled = p.isCpuInternal);
+    updateSoloButtonUI();
+    sync3DVisibility();
+    renderPathwayList();
+    showToast('CPU Internals Only (Pathways 0–3)');
+  });
+
+  document.getElementById('btnSoloMode').addEventListener('click', () => {
+    if (soloMode) {
+      soloMode = false;
+      soloIndex = null;
+      showToast('Solo Isolate Mode: OFF');
+    } else {
+      const firstActive = pathways.find(p => p.enabled) || pathways[0];
+      soloMode = true;
+      soloIndex = firstActive.id;
+      showToast(`Solo Isolate Mode: #${soloIndex}`);
+    }
+    updateSoloButtonUI();
+    sync3DVisibility();
+    renderPathwayList();
+  });
+
+  document.getElementById('btnTogglePch').addEventListener('click', (e) => {
+    hidePchIo = !hidePchIo;
+    e.target.textContent = hidePchIo ? 'Show PCH & I/O' : 'Hide PCH & I/O';
+    e.target.classList.toggle('active-toggle', hidePchIo);
+    sync3DVisibility();
+    renderPathwayList();
+    showToast(hidePchIo ? 'PCH & I/O Subsystem Hidden' : 'PCH & I/O Subsystem Visible');
+  });
+
+  // Sliders & Pause/Reset
+  const ramSlider = document.getElementById('ramBanksSlider');
+  const ramLabel = document.getElementById('ramBanksLabel');
+  const ramMode = document.getElementById('ramChannelMode');
+  const ramSummary = document.getElementById('ramChannelSummary');
+  const ramLegend = document.getElementById('ramChannelLegend');
+  function updateRamControls() {
+    ramSlider.max = ramChannelCount * 2;
+    ramSlider.value = ramBanks;
+    ramLabel.textContent = `${ramBanks} / ${ramSlots.length} slots`;
+    ramSummary.textContent = `${populatedChannels()}/${ramChannelCount} channels populated · ${peakBandwidth().toFixed(1)} GB/s theoretical at fixed DDR5-${ddrRate}. Dim taps: empty sockets.`;
+    const labels = channelNames.slice(0, ramChannelCount).map((_, c) => {
+      const label = document.createElement('span');
+      label.style.setProperty('--lane-color', '#' + channelColors[c].toString(16).padStart(6, '0'));
+      label.textContent = ramSlots.filter(s => s.channel === c).map(s => `${s.id} ${s.installed ? 'in' : 'empty'}`).join(' / ');
+      return label;
+    });
+    ramLegend.replaceChildren(...labels);
+    pathways[4].meta = `~80 ns · ${populatedChannels()}/${ramChannelCount} populated · ${peakBandwidth().toFixed(1)} GB/s theoretical`;
+    renderPathwayList();
+  }
+  ramSlider.addEventListener('input', e => {
+    ramBanks = Number(e.target.value);
+    rebuildRamBanks(ramBanks);
+    updateRamControls();
+  });
+  ramMode.addEventListener('change', e => {
+    ramChannelCount = e.target.value === '4' ? 4 : 2;
+    ramBanks = Math.min(ramBanks, ramChannelCount * 2);
+    rebuildRamBanks(ramBanks);
+    updateRamControls();
+  });
+  const timeSlider = document.getElementById('timeScaleSlider');
+  const timeLabel = document.getElementById('timeScaleLabel');
+  timeSlider.addEventListener('input', (e) => {
+    timeScale = Number(e.target.value);
+    timeLabel.textContent = `${timeScale.toFixed(1)}x`;
+  });
+
+  const btnPause = document.getElementById('btnPause');
+  function togglePause() {
+    isPaused = !isPaused;
+    btnPause.textContent = isPaused ? 'Resume (Space)' : 'Pause (Space)';
+    btnPause.classList.toggle('active-toggle', isPaused);
+    showToast(isPaused ? 'Simulation Paused' : 'Simulation Resumed');
+  }
+  btnPause.addEventListener('click', togglePause);
+
+  // Azimuth is measured from +Z toward +X; elevation is above the board.
+  const cameraPresets = [
+    { name: 'Board overview', az: -18, el: 49, min: [-14, -0.36, -9.8], max: [14, 1.8, 9.8] },
+    { name: 'Overhead schematic', az: 0, el: 89, min: [-14, -0.36, -9.8], max: [14, 1.8, 9.8] },
+    { name: 'CPU and cache', az: -24, el: 60, min: [-12.5, 0, -8.4], max: [4.1, 1.12, 0] },
+    { name: 'DDR5 and memory bus', az: 32, el: 55, min: [2.2, 0, -8.4], max: [11.5, 1.8, 0] },
+    { name: 'GPU, PCH and peripherals', az: 18, el: 53, min: [-6.6, 0, 0.7], max: [12.9, 0.9, 8.7] }
+  ];
+  let lastPreset = null;
+  function updateCameraFraming() {
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    const sidebarRight = document.querySelector('.sidebar').getBoundingClientRect().right;
+    const left = Math.min(sidebarRight + 12, w * 0.60);
+    const top = Math.min(124, h * 0.20);
+    const bottom = Math.min(56, h * 0.12);
+    camera.setViewOffset(w, h, -left / 2, (bottom - top) / 2, w, h);
+    return { x: (w - left) / w, y: (h - top - bottom) / h };
+  }
+  function applyCameraPreset(num, announce = true) {
+    const p = cameraPresets[num - 1];
+    if (!p) return;
+    const area = updateCameraFraming();
+    const az = THREE.MathUtils.degToRad(p.az);
+    const el = THREE.MathUtils.degToRad(p.el);
+    const back = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+    const right = new THREE.Vector3().crossVectors(camera.up, back).normalize();
+    const up = new THREE.Vector3().crossVectors(back, right);
+    const lo = new THREE.Vector3(...p.min);
+    const hi = new THREE.Vector3(...p.max);
+    const target = lo.clone().add(hi).multiplyScalar(0.5);
+    const tanY = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const usableX = tanY * camera.aspect * area.x * 0.94;
+    const usableY = tanY * area.y * 0.94;
+    let distance = controls.minDistance;
+    for (const x of [lo.x, hi.x]) for (const y of [lo.y, hi.y]) for (const z of [lo.z, hi.z]) {
+      const delta = new THREE.Vector3(x, y, z).sub(target);
+      distance = Math.max(distance, delta.dot(back) + Math.max(
+        Math.abs(delta.dot(right)) / usableX, Math.abs(delta.dot(up)) / usableY));
+    }
+    controls.maxDistance = Math.max(65, distance * 1.2);
+    // Flush in-flight orbit damping before snapping to the preset.
+    controls.enableDamping = false;
+    controls.update();
+    controls.target.copy(target);
+    camera.position.copy(target).addScaledVector(back, distance);
+    controls.update();
+    controls.enableDamping = true;
+    lastPreset = { num, position: camera.position.clone(), target: controls.target.clone() };
+    if (announce) showToast(`Camera ${num}: ${p.name}`);
+  }
+  function resetCamera() { applyCameraPreset(1); }
+  document.getElementById('btnReset').addEventListener('click', resetCamera);
+
+  function zoomCamera(scaleFactor) {
+    const offset = camera.position.clone().sub(controls.target);
+    const newLen = Math.max(controls.minDistance, Math.min(controls.maxDistance, offset.length() * scaleFactor));
+    offset.setLength(newLen);
+    camera.position.copy(controls.target).add(offset);
+    controls.update();
+  }
+
+  // --- Keyboard Controls (Layout-Independent via e.code & e.key) ---
+  const keysPressed = {};
+  window.addEventListener('keydown', (e) => {
+    if (inspector.open || /^(INPUT|SELECT|TEXTAREA|BUTTON|SUMMARY|A)$/.test(e.target.tagName)) return;
+    keysPressed[e.code] = true;
+
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePause();
+      return;
+    }
+
+    if (e.code === 'Escape' && soloMode) {
+      soloMode = false;
+      soloIndex = null;
+      updateSoloButtonUI();
+      sync3DVisibility();
+      renderPathwayList();
+      showToast('Solo Isolate Mode: OFF');
+      return;
+    }
+
+    // Shift + 1..5 Camera Views (uses e.code Digit1..Digit5 so Shift+2 / Shift+3 work across all keyboard layouts)
+    if (e.shiftKey && ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].includes(e.code)) {
+      e.preventDefault();
+      const presetNum = Number(e.code.replace('Digit', ''));
+      applyCameraPreset(presetNum);
+      return;
+    }
+
+    if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) {
+      resetCamera();
+      return;
+    }
+
+    if (e.key === '+' || e.code === 'Equal' || e.code === 'NumpadAdd') {
+      zoomCamera(0.88);
+      return;
+    }
+
+    if (e.key === '-' || e.code === 'Minus' || e.code === 'NumpadSubtract') {
+      zoomCamera(1.14);
+      return;
+    }
+
+    if (e.code === 'KeyI') {
+      document.getElementById('btnSoloMode').click();
+      return;
+    }
+
+    // Pathway toggles: 0-9, Period (.), Comma (,)
+    let pathwayId = null;
+    if (e.code.startsWith('Digit') && !e.shiftKey) {
+      pathwayId = Number(e.code.replace('Digit', ''));
+    } else if (e.code === 'Period' || e.key === '.') {
+      pathwayId = 10;
+    } else if (e.code === 'Comma' || e.key === ',') {
+      pathwayId = 11;
+    }
+
+    if (pathwayId !== null && pathways[pathwayId]) {
+      e.preventDefault();
+      const pMatch = pathways[pathwayId];
+      if (e.altKey) {
+        toggleSoloPathway(pMatch.id);
+      } else {
+        if (soloMode) {
+          soloMode = false;
+          soloIndex = null;
+          updateSoloButtonUI();
+        }
+        pMatch.enabled = !pMatch.enabled;
+        sync3DVisibility();
+        renderPathwayList();
+        showToast(`${pMatch.enabled ? 'Enabled' : 'Disabled'}: ${pMatch.name}`);
+      }
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    keysPressed[e.code] = false;
+  });
+
+  function updateKeyboardNavigation(dt) {
+    const panStep = 16 * dt;
+    const orbitStep = 1.4 * dt;
+
+    // Camera-relative horizontal right & forward vectors for intuitive WASD / Arrow panning
+    const forward = new THREE.Vector3();
+    camera.getWorldDirection(forward);
+    forward.y = 0;
+    if (forward.lengthSq() < 0.0001) forward.set(0, 0, -1);
+    forward.normalize();
+
+    const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+
+    let moved = false;
+    if (keysPressed['KeyW'] || keysPressed['ArrowUp']) {
+      camera.position.addScaledVector(forward, panStep);
+      controls.target.addScaledVector(forward, panStep);
+      moved = true;
+    }
+    if (keysPressed['KeyS'] || keysPressed['ArrowDown']) {
+      camera.position.addScaledVector(forward, -panStep);
+      controls.target.addScaledVector(forward, -panStep);
+      moved = true;
+    }
+    if (keysPressed['KeyA'] || keysPressed['ArrowLeft']) {
+      camera.position.addScaledVector(right, -panStep);
+      controls.target.addScaledVector(right, -panStep);
+      moved = true;
+    }
+    if (keysPressed['KeyD'] || keysPressed['ArrowRight']) {
+      camera.position.addScaledVector(right, panStep);
+      controls.target.addScaledVector(right, panStep);
+      moved = true;
+    }
+
+    // Q / E Orbit around target
+    if (keysPressed['KeyQ'] || keysPressed['KeyE']) {
+      const angle = (keysPressed['KeyQ'] ? 1 : -1) * orbitStep;
+      const offset = camera.position.clone().sub(controls.target);
+      offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+      camera.position.copy(controls.target).add(offset);
+      moved = true;
+    }
+
+    if (moved) controls.update();
+  }
+
+  // --- Animation Loop ---
+  let simTime = 0;
+  let lastTime = performance.now();
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    updateKeyboardNavigation(dt);
+    controls.update();
+
+    if (!isPaused) {
+      simTime += dt * timeScale;
+    }
+
+    // Update 3D packet positions along curves
+    pathways.forEach((p) => {
+      if (!p.group.visible) return;
+      for (const packet of p.packets) {
+        if (!packet.mesh.visible) continue;
+        const t = (simTime * packet.speed + packet.offset) % 1;
+        packet.mesh.position.copy(packet.curve.getPointAt(packet.displayDir === -1 ? 1 - t : t));
+      }
+    });
+
+    renderer.render(scene, camera);
+    positionBadge();
+  }
+
+  window.addEventListener('resize', () => {
+    if (lastPreset && camera.position.distanceTo(lastPreset.position) < 0.001 &&
+        controls.target.distanceTo(lastPreset.target) < 0.001) {
+      applyCameraPreset(lastPreset.num, false);
+    } else {
+      updateCameraFraming();
+    }
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // Init
+  applyCameraPreset(1, false);
+  rebuildRamBanks(ramBanks);
+  updateRamControls();
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>
